@@ -1,0 +1,9 @@
+# Build artifacts
+.jsgo-build/
+*.jsgo-out
+
+# Test binaries (jsgo test drops them in the project root, D-51)
+*-test
+
+# Editor noise
+.DS_Store

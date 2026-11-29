@@ -1,0 +1,12 @@
+import "testing";
+import "../src/greet.jsgo";
+
+// TestGreet checks the greeting text.
+function TestGreet() {
+    testing.equal(greet("world"), "hello, world", "greet");
+}
+
+// TestShout checks the upper-case greeting.
+function TestShout() {
+    testing.equal(shout("world"), "HELLO, WORLD", "shout");
+}

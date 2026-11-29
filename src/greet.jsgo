@@ -1,0 +1,12 @@
+import "strings";
+
+// greet returns a friendly greeting for name.
+function greet(name: string): string {
+    return `hello, ${name}`;
+}
+
+// shout returns the greeting in upper case.
+function shout(name: string): string {
+    let text = greet(name);
+    return strings.toUpper(text);
+}

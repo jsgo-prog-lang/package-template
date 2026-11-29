@@ -1,0 +1,83 @@
+# JSGo package CI — the standard validation every package repository
+# runs (ecosystem/ORGANIZATION.md, rollout phase 2). Canonical copy:
+# ecosystem/package-template/.github/workflows/ci.yml (D-66).
+#
+# The eight checks the standard requires: format, parse, compile,
+# tests, doc generation, metadata, license, secret detection. The
+# library template has no entry point, so `jsgo check` (parse +
+# type-check) plus `jsgo test` (which natively compiles the test
+# program) carry the compile coverage — `jsgo build` needs `main`.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # Build the toolchain from source. Pin JSGO_REF to a release tag
+      # (e.g. v0.1.0) once github.com/jsgo-prog-lang/jsgo publishes releases;
+      # until then `main` is the only ref that exists.
+      - name: Install the JSGo toolchain
+        env:
+          JSGO_REF: main
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          git clone --depth 1 --branch "$JSGO_REF" \
+            https://github.com/jsgo-prog-lang/jsgo.git /tmp/jsgo
+          (cd /tmp/jsgo && go build -o "$HOME/.local/bin/jsgo" ./cmd/jsgo)
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Installs what jsgo.lock pins (digest-verified, D-63). A lock
+      # that is missing or stale gets rewritten here — fail the build
+      # so the author commits the current lockfile.
+      - name: Install dependencies
+        run: |
+          jsgo get
+          git diff --exit-code -- jsgo.lock
+
+      - name: Format (jsgo fmt must change nothing)
+        run: |
+          jsgo fmt
+          git diff --exit-code
+
+      - name: Parse and type-check
+        run: jsgo check
+
+      - name: Lint (warnings are failures)
+        run: jsgo lint --strict
+
+      - name: Tests (natively compiles and runs Test* functions)
+        run: jsgo test
+
+      - name: Doc generation (doc/API.md must be current)
+        run: |
+          jsgo doc
+          git diff --exit-code -- doc/API.md
+
+      - name: Package metadata (ecosystem/METADATA.md)
+        run: python3 .github/scripts/validate_metadata.py jsgo.mod
+
+      - name: License present
+        run: test -s LICENSE
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret detection (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
